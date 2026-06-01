@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:banzon_gradeapp/firebase_options.dart';
 import 'package:banzon_gradeapp/core/theme/app_theme.dart';
 import 'package:banzon_gradeapp/providers/auth_provider.dart';
 import 'package:banzon_gradeapp/providers/grade_provider.dart';
@@ -12,10 +14,15 @@ import 'package:banzon_gradeapp/screens/profile_screen.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:banzon_gradeapp/core/constants/app_colors.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Set default flutter_animate properties
+
+  // Initialise Firebase before runApp so providers can use it immediately.
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Set default flutter_animate properties.
   Animate.defaultDuration = 400.ms;
   Animate.defaultCurve = Curves.easeOutCubic;
 
@@ -31,7 +38,11 @@ class StudentCompanionApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => GradeProvider()),
-        ChangeNotifierProvider(create: (_) => TodoProvider()),
+        ChangeNotifierProxyProvider<AuthProvider, TodoProvider>(
+          create: (_) => TodoProvider(),
+          update: (_, auth, todo) =>
+              todo!..updateUser(auth.currentStudent?.uid),
+        ),
       ],
       child: MaterialApp(
         title: 'Student Companion',
@@ -88,7 +99,7 @@ class _MainShellState extends State<MainShell> {
         decoration: BoxDecoration(
           boxShadow: [
             BoxShadow(
-              color: AppColors.textDisabled.withOpacity(0.1),
+              color: AppColors.textDisabled.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),
@@ -96,11 +107,11 @@ class _MainShellState extends State<MainShell> {
         ),
         child: NavigationBarTheme(
           data: NavigationBarThemeData(
-            indicatorColor: AppColors.primary.withOpacity(0.15),
-            labelTextStyle: MaterialStateProperty.resolveWith((states) {
-              if (states.contains(MaterialState.selected)) {
+            indicatorColor: AppColors.primary.withValues(alpha: 0.15),
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
                 return const TextStyle(
-                  color: AppColors.primary, 
+                  color: AppColors.primary,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                 );
@@ -110,8 +121,8 @@ class _MainShellState extends State<MainShell> {
                 fontSize: 12,
               );
             }),
-            iconTheme: MaterialStateProperty.resolveWith((states) {
-              if (states.contains(MaterialState.selected)) {
+            iconTheme: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
                 return const IconThemeData(color: AppColors.primary);
               }
               return const IconThemeData(color: AppColors.textSecondary);
@@ -120,9 +131,7 @@ class _MainShellState extends State<MainShell> {
           child: NavigationBar(
             selectedIndex: _currentIndex,
             onDestinationSelected: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
+              setState(() => _currentIndex = index);
             },
             backgroundColor: AppColors.surface,
             elevation: 0,

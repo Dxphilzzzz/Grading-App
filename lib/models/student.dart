@@ -1,30 +1,50 @@
 class Student {
-  final String id;
+  final String uid;
+
+  /// The email address for login
+  final String email;
+
+  /// The student number the user typed in (e.g. "2023-00123").
+  final String studentId;
+
   final String name;
   final String course;
+  final String year;
   final String profileImageUrl;
 
   Student({
-    required this.id,
+    this.uid = '',
+    required this.email,
+    required this.studentId,
     required this.name,
     required this.course,
+    required this.year,
     this.profileImageUrl = '',
   });
 
-  factory Student.fromJson(Map<String, dynamic> json) {
+  /// Compatibility getter for legacy widgets.
+  String get id => studentId;
+
+  // ── Firestore serialisation ─────────────────────────────────────────────
+  factory Student.fromFirestore(Map<String, dynamic> data, String uid) {
     return Student(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      course: json['course'] ?? '',
-      profileImageUrl: json['profileImageUrl'] ?? '',
+      uid: uid,
+      email: data['email'] ?? '',
+      studentId: data['studentId'] ?? '',
+      name: data['name'] ?? '',
+      course: data['course'] ?? '',
+      year: data['year'] ?? '',
+      profileImageUrl: data['profileImageUrl'] ?? '',
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toFirestore() {
     return {
-      'id': id,
+      'email': email,
+      'studentId': studentId,
       'name': name,
       'course': course,
+      'year': year,
       'profileImageUrl': profileImageUrl,
     };
   }

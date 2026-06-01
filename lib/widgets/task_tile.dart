@@ -86,15 +86,27 @@ class TaskTile extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         child: const Icon(Icons.delete_outline, color: Colors.white),
       ),
-      child: Card(
+      child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: isCompleted
-              ? BorderSide(color: AppColors.success.withOpacity(0.5))
-              : BorderSide.none,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: isCompleted
+              ? Border.all(color: AppColors.success.withOpacity(0.5), width: 1.5)
+              : Border.all(color: AppColors.textDisabled.withOpacity(0.1)),
+          boxShadow: [
+            BoxShadow(
+              color: isCompleted
+                  ? AppColors.success.withOpacity(0.05)
+                  : AppColors.primary.withOpacity(0.04),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
-        child: ListTile(
+        child: Material(
+          color: Colors.transparent,
+          child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 8,
@@ -112,7 +124,14 @@ class TaskTile extends StatelessWidget {
                   color: _getStatusColor(task.status),
                   width: 2,
                 ),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: _getStatusColor(task.status).withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Icon(
                 _getStatusIcon(task.status),
@@ -176,6 +195,7 @@ class TaskTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

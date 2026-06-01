@@ -1,29 +1,74 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:banzon_gradeapp/main.dart';
+import 'package:banzon_gradeapp/widgets/animated_button.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const StudentCompanionApp());
+  group('AnimatedButton Widget Tests', () {
+    testWidgets('should render button text when not loading', (WidgetTester tester) async {
+      bool wasPressed = false;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 200,
+                height: 60,
+                child: AnimatedButton(
+                  text: 'Submit Test',
+                  onPressed: () {
+                    wasPressed = true;
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      // Verify button text is displayed
+      expect(find.text('Submit Test'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      // Tap button and verify callback
+      await tester.tap(find.text('Submit Test'), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(wasPressed, isTrue);
+    });
+
+    testWidgets('should render progress indicator and not text when isLoading is true', (WidgetTester tester) async {
+      bool wasPressed = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 200,
+                height: 60,
+                child: AnimatedButton(
+                  text: 'Submit Test',
+                  isLoading: true,
+                  onPressed: () {
+                    wasPressed = true;
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Verify progress indicator is displayed, and text is hidden/not visible
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Submit Test'), findsNothing);
+
+      // Tap button and verify callback is NOT triggered
+      await tester.tap(find.byType(CircularProgressIndicator), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(wasPressed, isFalse);
+    });
   });
 }

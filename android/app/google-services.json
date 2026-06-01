@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "684381317354",
+    "project_id": "banzon-gradeapp",
+    "storage_bucket": "banzon-gradeapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:684381317354:android:013a860223ca0067aa4f93",
+        "android_client_info": {
+          "package_name": "com.example.banzon_gradeapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "684381317354-9fan2b6s21ab4886p4s42mb9p96r8ilo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAqwIQCdhHyHnWQfLbbfxwCSWSrsu7V4zg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "684381317354-9fan2b6s21ab4886p4s42mb9p96r8ilo.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

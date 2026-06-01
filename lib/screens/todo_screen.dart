@@ -16,10 +16,10 @@ class TodoScreen extends StatefulWidget {
 }
 
 class _TodoScreenState extends State<TodoScreen> {
-  void _showAddTaskDialog(BuildContext context) {
-    final titleController = TextEditingController();
-    DateTime? selectedDate = DateTime.now();
-    TaskStatus selectedStatus = TaskStatus.incomplete;
+  void _showTaskDialog(BuildContext context, {TaskModel? existingTask}) {
+    final titleController = TextEditingController(text: existingTask?.title ?? '');
+    DateTime? selectedDate = existingTask?.dueDate ?? DateTime.now();
+    TaskStatus selectedStatus = existingTask?.status ?? TaskStatus.incomplete;
 
     showDialog(
       context: context,
@@ -31,7 +31,7 @@ class _TodoScreenState extends State<TodoScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              title: const Text('Add New Task'),
+              title: Text(existingTask == null ? 'Add New Task' : 'Edit Task'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -135,15 +135,25 @@ class _TodoScreenState extends State<TodoScreen> {
                   onPressed: () {
                     if (titleController.text.trim().isNotEmpty &&
                         selectedDate != null) {
-                      Provider.of<TodoProvider>(context, listen: false).addTask(
-                        titleController.text.trim(),
-                        selectedDate!,
-                        status: selectedStatus,
-                      );
+                      final todoProv = Provider.of<TodoProvider>(context, listen: false);
+                      if (existingTask == null) {
+                        todoProv.addTask(
+                          titleController.text.trim(),
+                          selectedDate!,
+                          status: selectedStatus,
+                        );
+                      } else {
+                        todoProv.updateTaskDetails(
+                          existingTask.id,
+                          titleController.text.trim(),
+                          selectedDate!,
+                          selectedStatus,
+                        );
+                      }
                       Navigator.pop(context);
                     }
                   },
-                  child: const Text('Add'),
+                  child: Text(existingTask == null ? 'Add' : 'Save'),
                 ),
               ],
             );
@@ -176,25 +186,29 @@ class _TodoScreenState extends State<TodoScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Lottie.network(
-                    'https://assets9.lottiefiles.com/packages/lf20_y0doy1d0.json', // Sample empty state animation
-                    width: 250,
-                    errorBuilder: (context, error, stackTrace) => Icon(
-                      Icons.task_alt,
+                  Container(
+                    padding: const EdgeInsets.all(32),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.05),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.task_alt_rounded,
                       size: 100,
-                      color: AppColors.primary.withOpacity(0.2),
+                      color: AppColors.primary.withOpacity(0.5),
                     ),
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'All caught up!',
+                    "You're all caught up!",
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Add a new task below to get started',
+                    "Tap the + button below to add a new task.",
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -209,23 +223,40 @@ class _TodoScreenState extends State<TodoScreen> {
             itemCount: todoProv.tasks.length,
             itemBuilder: (context, index) {
               final task = todoProv.tasks[index];
-              return TaskTile(
-                    task: task,
-                    onStatusChange: (status) =>
-                        todoProv.updateTaskStatus(task.id, status),
-                    onDelete: () => todoProv.removeTask(task.id),
-                  )
-                  .animate()
+              return GestureDetector(
+                onTap: () => _showTaskDialog(context, existingTask: task),
+                child: TaskTile(
+                      key: ValueKey(task.id),
+                      task: task,
+                      onStatusChange: (status) =>
+                          todoProv.updateTaskStatus(task.id, status),
+                      onDelete: () => todoProv.removeTask(task.id),
+                    ),
+              )
+                  .animate(key: ValueKey('anim_${task.id}'))
                   .fadeIn(delay: (50 * index).ms)
                   .slideX(begin: 0.1, end: 0);
             },
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddTaskDialog(context),
-        child: const Icon(Icons.add),
-      ).animate().scale(delay: 400.ms),
+      floatingActionButton: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withOpacity(0.4),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: FloatingActionButton(
+          onPressed: () => _showTaskDialog(context),
+          elevation: 0,
+          child: const Icon(Icons.add),
+        ),
+      ).animate().scale(delay: 400.ms, curve: Curves.easeOutBack),
     );
   }
 }

@@ -28,25 +28,13 @@ class _GradeScreenState extends State<GradeScreen> {
     }
   }
 
-  double _calculateGWA(List<Grade> grades) {
-    if (grades.isEmpty) return 0.0;
-    double totalWeightedGrades = 0;
-    double totalUnits = 0;
-    for (var g in grades) {
-      totalWeightedGrades += (g.decimalGrade * g.units);
-      totalUnits += g.units;
-    }
-    return totalUnits > 0 ? totalWeightedGrades / totalUnits : 0.0;
-  }
-
-  Map<String, List<Grade>> _groupGrades(List<Grade> grades) {
+  Map<String, List<Grade>> _groupGradesByCategory(List<Grade> grades) {
     final Map<String, List<Grade>> grouped = {};
     for (var g in grades) {
-      final key = "${g.academicYear} | ${g.semester == 1 ? '1st' : g.semester == 2 ? '2nd' : '${g.semester}th'} Semester";
-      if (!grouped.containsKey(key)) {
-        grouped[key] = [];
+      if (!grouped.containsKey(g.category)) {
+        grouped[g.category] = [];
       }
-      grouped[key]!.add(g);
+      grouped[g.category]!.add(g);
     }
     return grouped;
   }
@@ -56,7 +44,7 @@ class _GradeScreenState extends State<GradeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('College Grading System'),
+        title: const Text('Academic Performance'),
         elevation: 0,
         backgroundColor: Colors.transparent,
         foregroundColor: AppColors.textPrimary,
@@ -72,7 +60,7 @@ class _GradeScreenState extends State<GradeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 60, color: AppColors.error),
+                  const Icon(Icons.error_outline, size: 60, color: AppColors.error),
                   const SizedBox(height: 16),
                   Text(
                     gradeProv.errorMessage!,
@@ -91,33 +79,29 @@ class _GradeScreenState extends State<GradeScreen> {
 
           if (gradeProv.grades.isEmpty) {
             return const Center(
-              child: Text("No academic records found."),
+              child: Text("No grading records found."),
             );
           }
 
-          final totalGwa = _calculateGWA(gradeProv.grades);
-          final groupedGrades = _groupGrades(gradeProv.grades);
+          final groupedGrades = _groupGradesByCategory(gradeProv.grades);
 
           return RefreshIndicator(
             onRefresh: _fetchGrades,
             color: AppColors.primary,
-            child: CustomScrollView(
+            child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: _buildCumulativeGWACard(totalGwa),
-                  ),
-                ),
-                ...groupedGrades.entries.map((entry) {
-                  final semesterGwa = _calculateGWA(entry.value);
-                  return SliverToBoxAdapter(
-                    child: _buildSemesterSection(entry.key, entry.value, semesterGwa),
-                  );
-                }),
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
-              ],
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildSubjectHeader(gradeProv.subjectName),
+                  const SizedBox(height: 24),
+                  ...groupedGrades.entries.map((entry) {
+                    return _buildCategorySection(entry.key, entry.value);
+                  }),
+                  const SizedBox(height: 32),
+                ],
+              ),
             ),
           );
         },
@@ -125,60 +109,44 @@ class _GradeScreenState extends State<GradeScreen> {
     );
   }
 
-  Widget _buildCumulativeGWACard(double gwa) {
+  Widget _buildSubjectHeader(String subjectName) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.primary.withOpacity(0.1)),
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryLight],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+            color: AppColors.primary.withOpacity(0.4),
+            blurRadius: 30,
+            offset: const Offset(0, 15),
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Cumulative GWA',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                gwa.toStringAsFixed(4),
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 36,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
+          const Text(
+            'CURRENT SUBJECT',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5,
             ),
-            child: Text(
-              _getGWAStatus(gwa),
-              style: TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            subjectName.isNotEmpty ? subjectName : 'No Subject Selected',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              height: 1.3,
             ),
           ),
         ],
@@ -186,65 +154,62 @@ class _GradeScreenState extends State<GradeScreen> {
     ).animate().fadeIn().slideY(begin: 0.2, end: 0);
   }
 
-  Widget _buildSemesterSection(String title, List<Grade> grades, double semesterGwa) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title.toUpperCase(),
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              Text(
-                'GPA: ${semesterGwa.toStringAsFixed(2)}',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
+  Widget _buildCategorySection(String categoryName, List<Grade> grades) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+          child: Text(
+            categoryName.toUpperCase(),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ),
+        Container(
+          margin: const EdgeInsets.only(bottom: 24),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.textDisabled.withOpacity(0.1)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.04),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.black12.withOpacity(0.05)),
-            ),
-            child: Column(
-              children: [
-                _buildTableHeader(),
-                const Divider(height: 1, color: Colors.black12),
-                ...grades.asMap().entries.map((entry) {
-                  return _buildGradeRow(entry.value, entry.key == grades.length - 1);
-                }),
-              ],
-            ),
+          child: Column(
+            children: [
+              _buildTableHeader(),
+              const Divider(height: 1, color: Colors.black12),
+              ...grades.asMap().entries.map((entry) {
+                return _buildGradeRow(entry.value, entry.key == grades.length - 1);
+              }),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.1, end: 0);
   }
 
   Widget _buildTableHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      child: Row(
-        children: const [
-          Expanded(flex: 2, child: Text('CODE', style: _headerStyle)),
-          Expanded(flex: 4, child: Text('DESCRIPTION', style: _headerStyle)),
-          Expanded(flex: 1, child: Text('UNITS', style: _headerStyle, textAlign: TextAlign.center)),
-          Expanded(flex: 1, child: Text('GRADE', style: _headerStyle, textAlign: TextAlign.center)),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceVariant.withOpacity(0.5),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: const Row(
+        children: [
+          Expanded(flex: 3, child: Text('ACTIVITY', style: _headerStyle)),
+          Expanded(flex: 2, child: Text('SCORE', style: _headerStyle, textAlign: TextAlign.right)),
+          Expanded(flex: 2, child: Text('STATUS', style: _headerStyle, textAlign: TextAlign.right)),
         ],
       ),
     );
@@ -254,75 +219,77 @@ class _GradeScreenState extends State<GradeScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
           child: Row(
             children: [
               Expanded(
+                flex: 3,
+                child: Text(
+                  grade.itemName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Expanded(
                 flex: 2,
                 child: Text(
-                  grade.code,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ),
-              Expanded(
-                flex: 4,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      grade.subject,
-                      style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                flex: 1,
-                child: Text(
-                  grade.units.toStringAsFixed(1),
-                  style: const TextStyle(fontSize: 13),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              Expanded(
-                flex: 1,
-                child: Text(
-                  grade.decimalGrade.toStringAsFixed(2),
-                  style: TextStyle(
+                  grade.score.toString(),
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: _getGradeColor(grade.decimalGrade),
+                    fontSize: 16,
                   ),
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _getGradeColor(grade.score).withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: _getGradeColor(grade.score).withOpacity(0.3),
+                      ),
+                    ),
+                    child: Text(
+                      grade.status,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: _getGradeColor(grade.score),
+                        letterSpacing: 0.5,
+                      ),
+                      textAlign: TextAlign.right,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        if (!isLast) const Divider(height: 1, indent: 16, endIndent: 16, color: Colors.black12),
+        if (!isLast) Divider(height: 1, indent: 20, endIndent: 20, color: AppColors.textDisabled.withOpacity(0.1)),
       ],
     );
   }
 
   static const _headerStyle = TextStyle(
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: FontWeight.bold,
     color: AppColors.textDisabled,
     letterSpacing: 0.5,
   );
 
-  Color _getGradeColor(double decimalGrade) {
-    if (decimalGrade <= 1.5) return AppColors.gradeExcellent;
-    if (decimalGrade <= 2.0) return AppColors.gradeGood;
-    if (decimalGrade <= 3.0) return AppColors.gradeNeedsImprovement;
+  Color _getGradeColor(int score) {
+    if (score >= 90) return AppColors.gradeExcellent;
+    if (score >= 80) return AppColors.gradeGood;
+    if (score >= 70) return AppColors.gradeNeedsImprovement;
     return AppColors.gradePoor;
-  }
-
-  String _getGWAStatus(double gwa) {
-    if (gwa <= 1.25) return 'PRESIDENT\'S LISTER';
-    if (gwa <= 1.5) return 'DEAN\'S LISTER';
-    if (gwa <= 3.0) return 'GOOD STANDING';
-    return 'SCHOLASTIC PROBATION';
   }
 }
 

@@ -1,98 +1,116 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:banzon_gradeapp/models/task_model.dart';
 import 'package:uuid/uuid.dart';
 
 class TodoProvider extends ChangeNotifier {
-  static const String _tasksKey = 'todo_tasks';
-  List<TaskModel> _tasks = [];
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
   final _uuid = const Uuid();
+
+  String? _userId;
+  List<TaskModel> _tasks = [];
+  StreamSubscription<QuerySnapshot>? _tasksSubscription;
+
+  // ── Getters ──────────────────────────────────────────────────────────────
 
   List<TaskModel> get tasks => _tasks;
 
   List<TaskModel> get incompleteOnlyTasks =>
-      _tasks.where((task) => task.status == TaskStatus.incomplete).toList();
+      _tasks.where((t) => t.status == TaskStatus.incomplete).toList();
 
   List<TaskModel> get inProgressTasks =>
-      _tasks.where((task) => task.status == TaskStatus.inProgress).toList();
+      _tasks.where((t) => t.status == TaskStatus.inProgress).toList();
 
   List<TaskModel> get completedTasks =>
-      _tasks.where((task) => task.status == TaskStatus.complete).toList();
+      _tasks.where((t) => t.status == TaskStatus.complete).toList();
 
-  TodoProvider() {
-    _loadTasks();
-  }
+  // ── Called by ChangeNotifierProxyProvider when AuthProvider changes ───────
 
-  Future<void> _loadTasks() async {
-    final prefs = await SharedPreferences.getInstance();
-    final tasksJson = prefs.getStringList(_tasksKey);
+  void updateUser(String? userId) {
+    if (_userId == userId) return;
+    _userId = userId;
 
-    if (tasksJson != null) {
-      _tasks = tasksJson.map((jsonStr) => TaskModel.fromJson(jsonStr)).toList();
-      _sortTasks(); // Sort after loading
+    // Cancel any existing listener before switching users.
+    _tasksSubscription?.cancel();
+    _tasks = [];
+
+    if (_userId != null) {
+      _subscribeToTasks();
+    } else {
       notifyListeners();
     }
   }
 
-  Future<void> _saveTasks() async {
-    final prefs = await SharedPreferences.getInstance();
-    final tasksJson = _tasks.map((task) => task.toJson()).toList();
-    await prefs.setStringList(_tasksKey, tasksJson);
+  // ── Real-time Firestore listener ─────────────────────────────────────────
+
+  void _subscribeToTasks() {
+    _tasksSubscription = _db
+        .collection('tasks')
+        .where('userId', isEqualTo: _userId)
+        .snapshots()
+        .listen((snapshot) {
+      _tasks = snapshot.docs
+          .map((doc) => TaskModel.fromFirestore(doc))
+          .toList();
+      _sortTasks();
+      notifyListeners();
+    }, onError: (error) {
+      print('Error loading tasks: $error');
+    });
   }
 
-  void addTask(
+  // ── CRUD ─────────────────────────────────────────────────────────────────
+
+  Future<void> addTask(
     String title,
     DateTime dueDate, {
     TaskStatus status = TaskStatus.incomplete,
-  }) {
-    if (title.isEmpty) return;
+  }) async {
+    if (title.isEmpty || _userId == null) return;
 
     final newTask = TaskModel(
       id: _uuid.v4(),
+      userId: _userId!,
       title: title,
       dueDate: dueDate,
       status: status,
     );
 
-    _tasks.add(newTask);
-    _sortTasks();
-    _saveTasks();
-    notifyListeners();
+    await _db.collection('tasks').doc(newTask.id).set(newTask.toFirestore());
+    // The real-time listener will update _tasks automatically.
   }
 
-  void updateTaskStatus(String id, TaskStatus newStatus) {
-    final index = _tasks.indexWhere((task) => task.id == id);
-    if (index != -1) {
-      _tasks[index] = _tasks[index].copyWith(status: newStatus);
-      _sortTasks();
-      _saveTasks();
-      notifyListeners();
-    }
+  Future<void> updateTaskStatus(String id, TaskStatus newStatus) async {
+    await _db.collection('tasks').doc(id).update({
+      'status': newStatus.toJson(),
+    });
   }
 
-  void removeTask(String id) {
-    _tasks.removeWhere((task) => task.id == id);
-    _saveTasks();
-    notifyListeners();
+  Future<void> updateTaskDetails(String id, String newTitle, DateTime newDueDate, TaskStatus newStatus) async {
+    await _db.collection('tasks').doc(id).update({
+      'title': newTitle,
+      'dueDate': newDueDate.toIso8601String(),
+      'status': newStatus.toJson(),
+    });
   }
+
+  Future<void> removeTask(String id) async {
+    await _db.collection('tasks').doc(id).delete();
+  }
+
+  // ── Sorting ──────────────────────────────────────────────────────────────
 
   void _sortTasks() {
-    // Sort tasks: In Progress first, then Incomplete, then Complete
-    // Within each status, sort by due date
     _tasks.sort((a, b) {
       if (a.status == b.status) {
         return a.dueDate.compareTo(b.dueDate);
       }
-
-      // Status priority: inProgress (0) < incomplete (1) < complete (2)
-      final priorityA = _getStatusPriority(a.status);
-      final priorityB = _getStatusPriority(b.status);
-
-      return priorityA.compareTo(priorityB);
+      return _statusPriority(a.status).compareTo(_statusPriority(b.status));
     });
   }
 
-  int _getStatusPriority(TaskStatus status) {
+  int _statusPriority(TaskStatus status) {
     switch (status) {
       case TaskStatus.inProgress:
         return 0;
@@ -101,5 +119,13 @@ class TodoProvider extends ChangeNotifier {
       case TaskStatus.complete:
         return 2;
     }
+  }
+
+  // ── Disposal ─────────────────────────────────────────────────────────────
+
+  @override
+  void dispose() {
+    _tasksSubscription?.cancel();
+    super.dispose();
   }
 }
